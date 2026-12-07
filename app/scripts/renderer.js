@@ -1,14 +1,8 @@
+window.versions.login();
+
 const information = document.getElementById('info')
 
-var user_status = "Chummy"
-
-/*
-const setButton = document.getElementById('testButton')
-setButton.addEventListener('click', () => {
-        window.versions.chatBox()
-        information.innerText = "Something Else"
-    })
-*/
+var user_status = "Peppy"
 
 let chumroll = document.getElementById('chumroll')
 information.innerText = chumroll.lastChild
@@ -33,6 +27,36 @@ for (var i = 0; i < chumList.length; i++)
     const tableRow = document.createElement("TR")
     tableRow.appendChild(tableItem)
     chumroll.appendChild(tableRow)
+}
+// Prompt Template:
+const username_template = {
+    windowTitle: "New Username",
+    elements:[
+        {
+            type: "header",
+            value:"Please enter a new Username!"
+        },
+        {
+			name: "inputUsername",
+			type: "input",
+			placeholder: "Your Fantastic (or Awful) New Username",
+			classes: ["form-control"],
+			value: "",
+		},
+    ],
+    buttons: [
+		{
+			name: "submit",
+			classes: ["btn", "btn-primary"],
+			value: "Save Changes",
+		},
+	],
+}
+
+
+document.getElementById("user_edit").onclick = async function(event) {
+    console.log("BUTTON CLICKED")
+    //document.getElementById("username").innerText = await prompts.spawn(username_template);
 }
 
 const status_buttons = document.getElementsByClassName("status");
