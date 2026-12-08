@@ -77,3 +77,11 @@ inputText.addEventListener('keydown', async (e) => {
 // window.electronAPI.getInfo((value) => {
 //     username.innerText = value
 // })
+
+// Refresh window every 2 seconds
+const messageRefresh = setInterval(loadMessages, 2000);
+
+// Stop checking when the window closes
+window.addEventListener('beforeunload', () => {
+    clearInterval(messageRefresh);
+});
