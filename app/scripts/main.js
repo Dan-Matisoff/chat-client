@@ -28,6 +28,8 @@ const createWindow = () => {
 }
 
 const createChatWindow = (user, cid) => {
+    const st = new Store();
+    const self_id = st.get("self_id")
     const win = new BrowserWindow({
         width: 800,
         height: 600,
@@ -35,7 +37,8 @@ const createChatWindow = (user, cid) => {
             preload: path.join(__dirname, 'chatbox-preload.cjs'),
             additionalArguments: [
                 `--user-id=${user}`,
-                `--convo-id=${cid}`
+                `--convo-id=${cid}`,
+                `--self-id=${self_id}`
             ]
         },
         title: 'PESTERING ' + user,
@@ -46,6 +49,16 @@ const createChatWindow = (user, cid) => {
     //     win.webContents.send('initialize-window', user, cid)
     // })
     //win.webContents.openDevTools()
+}
+
+const send_Message = async (convoID, senderID, msg) => {
+    const send_message_results = await fetch("https://pesterchum-worker.matisofffamdm.workers.dev/api/msg/add", {
+        method: "POST",
+        body: JSON.stringify({ convoID: convoID, senderID: senderID, message_text: msg }),
+        headers: {
+            "Content-Type": "application/json"
+        },
+    })
 }
 
 const get_Messages = async (targetID) => {
@@ -327,6 +340,7 @@ app.whenReady().then(() => {
     ipcMain.handle('get-convos', () => get_Convos())
     ipcMain.handle('add-convo', () => startConversation())
     ipcMain.handle('get-messages', (event, targetID) => get_Messages(targetID))
+    ipcMain.handle('send-message', (event, convoID, senderID, msg) => send_Message(convoID, senderID, msg))
     createWindow()
 
 
