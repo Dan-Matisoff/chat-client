@@ -7,40 +7,55 @@ import path from 'path';
 
 import PromptManager from "electron-prompts"
 const prompts = new PromptManager();
+let convo_list = "";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const createWindow = () => {
-  const win = new BrowserWindow({
-    width: 400,
-    height: 600,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.cjs')
-    }
-  })
+    const win = new BrowserWindow({
+        width: 400,
+        height: 600,
+        webPreferences: {
+            preload: path.join(__dirname, 'preload.cjs')
+        }
+    })
 
-  console.log(__dirname)
+    console.log(__dirname)
 
-  win.loadFile('./app/index.html')
-  //win.webContents.openDevTools()
+    win.loadFile('./app/index.html')
+    //win.webContents.openDevTools()
 }
 
 const createChatWindow = (uid) => {
-  const win = new BrowserWindow({
-    width: 800,
-    height: 600,
-    webPreferences: {
-      preload: path.join(__dirname, 'chatbox-preload.cjs')
-    },
-    title: 'PESTERING ' + uid,
-  })
+    const win = new BrowserWindow({
+        width: 800,
+        height: 600,
+        webPreferences: {
+            preload: path.join(__dirname, 'chatbox-preload.cjs')
+        },
+        title: 'PESTERING ' + uid,
+    })
 
-  win.loadFile('./app/chatbox.html')
-  win.webContents.once('did-finish-load', () => {
-    win.webContents.send('initialize-window', uid)
-  })
-  //win.webContents.openDevTools()
+    win.loadFile('./app/chatbox.html')
+    win.webContents.once('did-finish-load', () => {
+        win.webContents.send('initialize-window', uid)
+    })
+    //win.webContents.openDevTools()
+}
+
+const get_Convos = async () => {
+    const store = new Store();
+    const get_convo_results = await fetch("https://pesterchum-worker.matisofffamdm.workers.dev/api/convo/get", {
+        method: "POST",
+        body: JSON.stringify({ uid: store.get("self_id") }),
+        headers: {
+            "Content-Type": "application/json"
+        },
+    })
+    const results = await get_convo_results.json()
+    convo_list = results
+    return results;
 }
 
 const welcome_template = {
@@ -82,7 +97,7 @@ const login_template = {
             value: "Welcome Back! Don't commit any crimes without Proper Authorization."
         },
         {
-            name: "userID",
+            name: "uid",
             type: "input",
             placeholder: "Enter your User ID",
             classes: ["form-control"],
@@ -146,39 +161,55 @@ const signup_template = {
 // PROMPT FLOW
 // -------------------------------
 
-async function startAuthentication() {
+async function startAuthentication(st) {
     try {
         const choice = await prompts.spawn(welcome_template);
 
-        console.log("Welcome prompt result:", choice);
+        // console.log("Welcome prompt result:", choice);
 
         if (choice === null || choice === undefined) {
-            return;
+            return -1;
         }
 
         // Login
         if (choice.button === 'login') {
-            const values = await prompts.spawn(login_template);
+            const { values } = await prompts.spawn(login_template);
 
-            console.log("Login result:", values);
+            // console.log("Login result:", values);
 
-            if (!values) return;
+            if (!values) return -1;
 
             // TODO: Connect to Cloudflare API
-            console.log("Attempting Login...");
-            console.log("User ID:", values.userID);
-            console.log("Username:", values.username);
+            // console.log("Attempting Login...");
 
-            return;
+            const login_results = await fetch("https://pesterchum-worker.matisofffamdm.workers.dev/api/users/get",
+                {
+                    method: "GET",
+                }
+            );
+            const body = await login_results.json();
+            //console.log("Fetch Results: ", body);
+
+            // console.log("User ID:", values.uid);
+            // console.log("Username:", values.username);
+
+            const in_database = body.some((element) => element.uid === Number(values.uid) && element.username === values.username)
+
+            if (in_database) {
+                st.set("self_id", values.uid);
+                return values;
+            } else {
+                return -1;
+            }
         }
 
         // Sign Up
         else if (choice.button === 'signup') {
-            const {values} = await prompts.spawn(signup_template);
+            const { values } = await prompts.spawn(signup_template);
 
-            console.log("Signup result:", values);
+            // console.log("Signup result:", values);
 
-            if (!values) return;
+            if (!values) return -1;
 
             const username = values.username;
             const textcolor = values.textcolor;
@@ -189,11 +220,30 @@ async function startAuthentication() {
             }
 
             // TODO: Connect to Cloudflare API
-            console.log("Creating Account...");
-            console.log("Username:", username);
-            console.log("Text Color:", textcolor);
+            // console.log("Creating Account...");
 
-            return;
+            const account_creation = await fetch("https://pesterchum-worker.matisofffamdm.workers.dev/api/users/new",
+                {
+                    method: "POST",
+                    body: JSON.stringify({ username: username, textcolor: textcolor }),
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                }
+            );
+
+            if (account_creation.statusText === 'OK') {
+                const account_creation_json = await account_creation.json();
+
+                // console.log("Username:", username);
+                // console.log("Text Color:", textcolor);
+                // console.log(account_creation_json)
+                // console.log(JSON.stringify({ "username": username, "textcolor": textcolor }))
+
+                st.set("self_id", account_creation_json.uid);
+
+                return account_creation_json;
+            } return -1
         }
 
     } catch (error) {
@@ -203,27 +253,28 @@ async function startAuthentication() {
 
 
 app.whenReady().then(() => {
-  const store = new Store();
-  store.set("self_id", 1)
-  let self_id = store.get("self_id");
-  console.log("self_id is " + self_id)
+    const store = new Store();
+    //store.set("self_id", 1)
+    let self_id = store.get("self_id");
+    // console.log("self_id is " + self_id)
 
 
-  ipcMain.handle('ping', () => 'pong')
-  ipcMain.on('make-chat-window', (event, inputID) => createChatWindow(inputID))
-  ipcMain.on('login', () => {startAuthentication()})
-  createWindow()
+    ipcMain.handle('ping', () => 'pong')
+    ipcMain.on('make-chat-window', (event, inputID) => createChatWindow(inputID))
+    ipcMain.handle('login', () => startAuthentication(new Store()))
+    ipcMain.handle('get-convos', () => get_Convos())
+    createWindow()
 
 
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
-      createWindow()
-    }
-  })
+    app.on('activate', () => {
+        if (BrowserWindow.getAllWindows().length === 0) {
+            createWindow()
+        }
+    })
 })
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit()
-  }
+    if (process.platform !== 'darwin') {
+        app.quit()
+    }
 })

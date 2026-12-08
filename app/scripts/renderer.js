@@ -1,11 +1,49 @@
-window.versions.login();
+const login_result = await window.versions.login();
 
 const information = document.getElementById('info')
+
+if (login_result === -1) {document.getElementById("TITLE").innerText = "AUTHENTICATION FAILED. PLEASE RESTART APPLICATION."}
+else {
+    document.getElementById("username").innerText = login_result.username
+    information.innerText = "User ID: " + login_result.uid
+}
+
+const convo_list = filterConversations(await window.versions.getConvos());
+
+function filterConversations(conversations) {
+    const grouped = new Map();
+
+    // Group entries by convoID
+    for (const entry of conversations) {
+        if (!grouped.has(entry.convoID)) {
+            grouped.set(entry.convoID, []);
+        }
+
+        grouped.get(entry.convoID).push(entry);
+    }
+
+    const result = [];
+
+    // Keep only one entry per convoID
+    for (const [convoID, users] of grouped) {
+        const otherUsers = users.filter(user => user.userID !== Number(login_result.uid));
+
+        if (otherUsers.length > 0) {
+            // Include the conversation, but exclude userID 1
+            result.push(otherUsers[0]);
+        } else {
+            // User 1 is the only participant
+            result.push(users[0]);
+        }
+    }
+
+    return result;
+}
 
 var user_status = "Peppy"
 
 let chumroll = document.getElementById('chumroll')
-information.innerText = chumroll.lastChild
+//information.innerText = chumroll.lastChild
 while (chumroll.firstChild)
 {
     chumroll.removeChild(chumroll.lastChild)
@@ -13,11 +51,13 @@ while (chumroll.firstChild)
 
 var chumList = ["Cyan","Nico","Anna","Az","Caz","Hatsune Miku"]
 
-for (var i = 0; i < chumList.length; i++)
+
+
+for (var i = 0; i < convo_list.length; i++)
 {
     const btn = document.createElement('button');
     btn.className = 'chumButton'
-    btn.textContent = chumList.at(i)
+    btn.textContent = convo_list.at(i).username
 
     btn.onclick = function(event) {
         window.versions.chatBox(btn.textContent)
@@ -28,30 +68,6 @@ for (var i = 0; i < chumList.length; i++)
     tableRow.appendChild(tableItem)
     chumroll.appendChild(tableRow)
 }
-// Prompt Template:
-const username_template = {
-    windowTitle: "New Username",
-    elements:[
-        {
-            type: "header",
-            value:"Please enter a new Username!"
-        },
-        {
-			name: "inputUsername",
-			type: "input",
-			placeholder: "Your Fantastic (or Awful) New Username",
-			classes: ["form-control"],
-			value: "",
-		},
-    ],
-    buttons: [
-		{
-			name: "submit",
-			classes: ["btn", "btn-primary"],
-			value: "Save Changes",
-		},
-	],
-}
 
 
 document.getElementById("user_edit").onclick = async function(event) {
@@ -59,24 +75,12 @@ document.getElementById("user_edit").onclick = async function(event) {
     //document.getElementById("username").innerText = await prompts.spawn(username_template);
 }
 
-const status_buttons = document.getElementsByClassName("status");
-for (b in status_buttons)
-{
-    b.onclick = function(event) {
-        user_status = b.innerText;
-        information.innerText = user_status;
-    }
-}
 
-
-/*
-let buttonList = document.getElementsByClassName('chumButton')
-for (const button in buttonList)
-{
-    
-    button.addEventListener('click', () => {
-        window.versions.chatBox()
-        information.innerText = "Something Else"
-    })
-}
-    */
+// const status_buttons = document.getElementsByClassName("status");
+// for (b in status_buttons)
+// {
+//     b.onclick = function(event) {
+//         user_status = b.innerText;
+//         information.innerText = user_status;
+//     }
+// }
