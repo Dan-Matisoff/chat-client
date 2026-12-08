@@ -27,21 +27,38 @@ const createWindow = () => {
     //win.webContents.openDevTools()
 }
 
-const createChatWindow = (uid) => {
+const createChatWindow = (user, cid) => {
     const win = new BrowserWindow({
         width: 800,
         height: 600,
         webPreferences: {
-            preload: path.join(__dirname, 'chatbox-preload.cjs')
+            preload: path.join(__dirname, 'chatbox-preload.cjs'),
+            additionalArguments: [
+                `--user-id=${user}`,
+                `--convo-id=${cid}`
+            ]
         },
-        title: 'PESTERING ' + uid,
+        title: 'PESTERING ' + user,
     })
 
     win.loadFile('./app/chatbox.html')
-    win.webContents.once('did-finish-load', () => {
-        win.webContents.send('initialize-window', uid)
-    })
+    // win.webContents.once('did-finish-load', () => {
+    //     win.webContents.send('initialize-window', user, cid)
+    // })
     //win.webContents.openDevTools()
+}
+
+const get_Messages = async (targetID) => {
+    const get_message_results = await fetch("https://pesterchum-worker.matisofffamdm.workers.dev/api/msg/get", {
+        method: "POST",
+        body: JSON.stringify({ convoID: targetID }),
+        headers: {
+            "Content-Type": "application/json"
+        },
+    })
+    const results = await get_message_results.json()
+    console.log("Get Message Results: ", results)
+    return results;
 }
 
 const get_Convos = async () => {
@@ -252,6 +269,51 @@ async function startAuthentication(st) {
 }
 
 
+// New Convo Template
+const convo_template = {
+    windowTitle: "Start a new Conversation!",
+    elements: [
+        {
+            type: "header",
+            value: "Enter a New, Legendary Conversation!"
+        },
+        {
+            name: "uid",
+            type: "input",
+            placeholder: "Enter the User ID of the Chum you wish to Conversation!",
+            classes: ["form-control"],
+            value: ""
+        },
+    ],
+    buttons: [
+        {
+            name: "submit",
+            classes: ["btn", "btn-success"],
+            value: "Start Conversation!"
+        }
+    ]
+};
+
+async function startConversation() {
+    const st = new Store()
+    const self_id = st.get("self_id")
+    try {
+        const result = await prompts.spawn(convo_template);
+        //console.log(result.values.uid)
+        const convo_creation = await fetch("https://pesterchum-worker.matisofffamdm.workers.dev/api/convo/add",
+            {
+                method: "POST",
+                body: JSON.stringify({ InputUID: self_id, TargetUID: result.values.uid }),
+                headers: {
+                    "Content-Type": "application/json"
+                },
+            }
+        );
+    } catch (error) {
+        console.error("Conversation error:", error)
+    }
+}
+
 app.whenReady().then(() => {
     const store = new Store();
     //store.set("self_id", 1)
@@ -260,9 +322,11 @@ app.whenReady().then(() => {
 
 
     ipcMain.handle('ping', () => 'pong')
-    ipcMain.on('make-chat-window', (event, inputID) => createChatWindow(inputID))
+    ipcMain.on('make-chat-window', (event, inputUser, inputID) => createChatWindow(inputUser, inputID))
     ipcMain.handle('login', () => startAuthentication(new Store()))
     ipcMain.handle('get-convos', () => get_Convos())
+    ipcMain.handle('add-convo', () => startConversation())
+    ipcMain.handle('get-messages', (event, targetID) => get_Messages(targetID))
     createWindow()
 
 

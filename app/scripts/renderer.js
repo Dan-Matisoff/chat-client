@@ -2,13 +2,11 @@ const login_result = await window.versions.login();
 
 const information = document.getElementById('info')
 
-if (login_result === -1) {document.getElementById("TITLE").innerText = "AUTHENTICATION FAILED. PLEASE RESTART APPLICATION."}
+if (login_result === -1) { document.getElementById("TITLE").innerText = "AUTHENTICATION FAILED. PLEASE RESTART APPLICATION." }
 else {
     document.getElementById("username").innerText = login_result.username
     information.innerText = "User ID: " + login_result.uid
 }
-
-const convo_list = filterConversations(await window.versions.getConvos());
 
 function filterConversations(conversations) {
     const grouped = new Map();
@@ -42,35 +40,40 @@ function filterConversations(conversations) {
 
 var user_status = "Peppy"
 
-let chumroll = document.getElementById('chumroll')
-//information.innerText = chumroll.lastChild
-while (chumroll.firstChild)
-{
-    chumroll.removeChild(chumroll.lastChild)
-}
+async function refresh_convos() {
+    const convo_list = filterConversations(await window.versions.getConvos());
 
-var chumList = ["Cyan","Nico","Anna","Az","Caz","Hatsune Miku"]
-
-
-
-for (var i = 0; i < convo_list.length; i++)
-{
-    const btn = document.createElement('button');
-    btn.className = 'chumButton'
-    btn.textContent = convo_list.at(i).username
-
-    btn.onclick = function(event) {
-        window.versions.chatBox(btn.textContent)
+    let chumroll = document.getElementById('chumroll')
+    //information.innerText = chumroll.lastChild
+    while (chumroll.firstChild) {
+        chumroll.removeChild(chumroll.lastChild)
     }
-    const tableItem = document.createElement("TD")
-    tableItem.appendChild(btn)
-    const tableRow = document.createElement("TR")
-    tableRow.appendChild(tableItem)
-    chumroll.appendChild(tableRow)
+
+    var chumList = ["Cyan", "Nico", "Anna", "Az", "Caz", "Hatsune Miku"]
+
+
+
+    for (var i = 0; i < convo_list.length; i++) {
+        const btn = document.createElement('button');
+        btn.className = 'chumButton'
+        btn.textContent = convo_list.at(i).username
+        const inputID = convo_list.at(i).convoID
+
+        btn.onclick = function (event) {
+            window.versions.chatBox(btn.textContent,inputID)
+        }
+        const tableItem = document.createElement("TD")
+        tableItem.appendChild(btn)
+        const tableRow = document.createElement("TR")
+        tableRow.appendChild(tableItem)
+        chumroll.appendChild(tableRow)
+    }
 }
+refresh_convos();
+document.getElementById("refresh_button").onclick = () => refresh_convos();
+document.getElementById("convo_add_button").onclick = () => window.versions.addConvo();
 
-
-document.getElementById("user_edit").onclick = async function(event) {
+document.getElementById("user_edit").onclick = async function (event) {
     console.log("BUTTON CLICKED")
     //document.getElementById("username").innerText = await prompts.spawn(username_template);
 }
